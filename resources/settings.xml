@@ -48,7 +48,7 @@
             <group id="1">
                 <setting id="del_thumbs_on_startup" type="boolean" label="30021" help="30022">
                     <level>0</level>
-                    <default>false</default>
+                    <default>true</default>
                     <control type="toggle"/>
                 </setting>
             </group>

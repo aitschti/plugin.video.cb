@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from time import time
 
 # Config constants
 ADDON_NAME = "plugin.video.cb"
@@ -35,6 +36,11 @@ from resources.lib.thumbnails import delete_thumbnails
 THUMB_WIDE    = "https://thumb.live.mmcdn.com/riw/{0}.jpg"
 THUMB_SQUARE  = "https://thumb.live.mmcdn.com/ri/{0}.jpg"
 
+def thumb_square(username):
+    """Square preview image of a room. The minute stamp makes Kodi load a fresh image instead of
+    its cached one, as the site does with the images of the room list."""
+    return THUMB_SQUARE.format(username) + "?%d" % (int(time()) // 60 * 60)
+
 # Status icons for favourites that are not public
 MEDIA_DIR = os.path.join(BASE_DIR, "resources", "media")
 STATUS_ICONS = {
@@ -45,15 +51,9 @@ STATUS_ICONS = {
     'offline' : os.path.join(MEDIA_DIR, "icon-off.png"),
 }
 
-# Headers
-REQUEST_HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.7680.178 Safari/537.36',
-    'Referer': 'https://chaturbate.com/',
-    'Origin': 'https://chaturbate.com',
-    'Accept': 'application/json, text/javascript, */*; q=0.01',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Accept-Encoding': 'gzip, deflate',
-}
+# Headers (shared with the online account modules)
+from resources.lib.http_headers import REQUEST_HEADERS
+from resources.lib import account
 
 # TLS ciphers offered to the stream CDN, as in Python 3.10+ (without the legacy ciphers of older OpenSSL defaults)
 STREAM_CIPHERS = '@SECLEVEL=2:ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM'
@@ -113,54 +113,57 @@ SITE_TAGS = ((L(30520, "Tags - Featured"), 'taglist', ""),
              (L(30522, "Tags - Male"), 'taglist&genders=m', ""),
              (L(30523, "Tags - Couple"), 'taglist&genders=c', ""),
              (L(30524, "Tags - Transsexual"), 'taglist&genders=t', ""),)
+# Colour of the online account menu and context menu items (local favourites: orange)
+ACCOUNT_COLOR = "deepskyblue"
 SITE_TOOLS = ((L(30530, "Backup Favourites"), "tool=fav-backup", L(30533, "Backup favourites (Set backup location in settings first). \nExisting favourites file will be overwritten without warning.")),
               (L(30531, "Restore Favourites"), "tool=fav-restore", L(30534, "Restore your favourites from backup location.")),
-              (L(30532, "Delete Thumbnails"), "tool=thumbnails-delete", L(30535, "Delete cached chaturbate related thumbnail files and database entries.")))
+              (L(30532, "Delete Thumbnails"), "tool=thumbnails-delete", L(30535, "Delete cached chaturbate related thumbnail files and database entries.")),
+              ("[COLOR %s]%s[/COLOR]" % (ACCOUNT_COLOR, L(30802, "Connect online account")), "tool=account-connect", L(30803, "Connect your Chaturbate account with the session cookie from a browser. A small page in your network takes the cookie.")))
 
 def evaluate_request():
     """Evaluate what has been picked in Kodi"""
     
     if not sys.argv[2]:
-        get_menu()
+        check_account_once()
+        get_menu(get_main_menu())
         return
 
     param = sys.argv[2]
-    
-    # Map parameters to functions
+
+    # The action is the first name of the query, e.g. "roomlist" in "?roomlist&genders=f".
+    # Only that counts, so a username or search term like "tools" cannot pick the wrong action.
+    # Next-page links carry the whole plugin URL again, so take the part after the last "?".
+    query = param.rsplit('?', 1)[-1]
+    action, _, value = query.partition('&')[0].partition('=')
+
     param_map = {
         "tagsmenu": lambda: get_menu(SITE_TAGS),
         "tools": lambda: get_menu(SITE_TOOLS),
+        "accountmenu": lambda: get_menu(get_account_menu()),
+        "account": lambda: get_account_list(value),
         "favourites": get_favourites,
         "search": search_actor,
         "fuzzy": search_actor2,
-        "tool=": handle_tool,
+        "tool": lambda: handle_tool(value),
         "catlist": get_catlist,
         "roomlist": get_roomlist,
         "taglist": get_tag_list,
-        "playactor=": lambda x: play_actor(x, ["Chaturbate"])
+        "playactor": lambda: play_actor(value, ["Chaturbate"])
     }
 
-    # Find matching parameter and call corresponding function
-    for key, func in param_map.items():
-        if key in param:
-            if key == "tool=":
-                tool = re.findall(r'\?tool=(.*)', param)[0]
-                handle_tool(tool)
-            elif key == "playactor=":
-                actor = re.findall(r'\?playactor=(.*)', param)[0]
-                func(actor)
-            else:
-                func()
-            return
-
-    # If no matching parameter found
-    xbmc.log(f"{ADDON_SHORTNAME}: Unhandled parameter: {param}", level=xbmc.LOGERROR)
+    if action in param_map:
+        param_map[action]()
+    else:
+        xbmc.log(f"{ADDON_SHORTNAME}: Unhandled parameter: {param}", level=xbmc.LOGERROR)
 
 def handle_tool(tool):
     tool_map = {
         "fav-backup": tool_fav_backup,
         "fav-restore": tool_fav_restore,
-        "thumbnails-delete": tool_thumbnails_delete
+        "thumbnails-delete": tool_thumbnails_delete,
+        "account-connect": tool_account_connect,
+        "account-check": tool_account_check,
+        "account-disconnect": tool_account_disconnect
     }
     if tool in tool_map:
         tool_map[tool]()
@@ -181,6 +184,168 @@ def get_menu(itemlist=SITE_MENU):
 
     xbmcplugin.addDirectoryItems(PLUGIN_ID, items)
     xbmcplugin.endOfDirectory(PLUGIN_ID)
+
+def get_main_menu():
+    """Main menu; with a connected online account two items follow "Favourites"."""
+    if not account.is_connected():
+        return SITE_MENU
+    itemlist = list(SITE_MENU)
+    pos = [i[1] for i in itemlist].index("favourites") + 1
+    itemlist[pos:pos] = [
+        ("[COLOR %s]%s[/COLOR]" % (ACCOUNT_COLOR, L(30801, "Online favourites")), "account=favourites",
+         L(30823, "Followed rooms of your Chaturbate account.")),
+        ("[COLOR %s]%s[/COLOR]" % (ACCOUNT_COLOR, L(30800, "Online account")), "accountmenu",
+         L(30824, "Check the session, enter a new session cookie or disconnect."))]
+    return itemlist
+
+def get_account_menu():
+    acc = account.load() or {}
+    return ((L(30812, "Check session"), "tool=account-check",
+             L(30825, "Connected as {0}. Checks whether the session is still valid.").format(acc.get("username", "?"))),
+            (L(30822, "Enter new session cookie"), "tool=account-connect", L(30803, "Connect your Chaturbate account with the session cookie from a browser. A small page in your network takes the cookie.")),
+            (L(30811, "Disconnect online account"), "tool=account-disconnect", L(30826, "Remove the stored session cookie from this device. Your local favourites stay.")))
+
+def notify(heading, message, error=False):
+    xbmcgui.Dialog().notification(heading, message, xbmcgui.NOTIFICATION_ERROR if error else xbmcgui.NOTIFICATION_INFO, 4000)
+
+def tool_account_connect():
+    # The page lives as long as its dialog, so run it as a script and not inside this directory call
+    xbmcplugin.endOfDirectory(PLUGIN_ID, succeeded=False)
+    xbmc.executebuiltin("RunScript(%s, %s, account_connect)" % (ADDON_NAME, sys.argv[1]))
+
+def tool_account_check():
+    xbmcplugin.endOfDirectory(PLUGIN_ID, succeeded=False)
+    acc = account.load()
+    info = account.session_info(acc["session_id"]) if acc else None
+    if info:
+        # Keep the stored name current (it is shown in the plot of "Check session")
+        if info["username"] and info["username"] != acc.get("username"):
+            account.save(acc["session_id"], info["username"])
+        xbmcgui.Dialog().ok(L(30800, "Online account"), L(30807, "Connected as {0}.").format(info["username"] or acc.get("username", "?")))
+    elif info is False:
+        xbmcgui.Dialog().ok(L(30800, "Online account"), L(30833, "Chaturbate could not be reached. Please try again later."))
+    else:
+        account_expired()
+
+# A Kodi that runs for weeks (e.g. on a TV box) checks the session again after this time
+ACCOUNT_CHECK_INTERVAL = 12 * 3600
+
+def check_account_once():
+    """Check the stored session when the main menu opens: once per Kodi run, and again after
+    ACCOUNT_CHECK_INTERVAL. An expired session is removed, so the online items do not show.
+    Without an answer from the site the session stays and is checked next time."""
+    prop = "%s.account_checked" % ADDON_NAME
+    home = xbmcgui.Window(10000)
+    acc = account.load()
+    if not acc:
+        return
+    key, _, stamp = home.getProperty(prop).partition("|")
+    if key == account.session_key(acc) and stamp.isdigit() and time() - int(stamp) < ACCOUNT_CHECK_INTERVAL:
+        return
+    info = account.counts(acc["session_id"], timeout=5)
+    if info is None:
+        account.expire()
+        notify(L(30800, "Online account"), L(30835, "Session expired. Connect it again under Tools."), True)
+    elif info:
+        # Remember which session was checked and when (a new cookie gets checked again)
+        home.setProperty(prop, "%s|%d" % (account.session_key(acc), time()))
+
+def account_expired():
+    """Remove the expired session, tell the user and go back to the main menu without the online items."""
+    if account.is_connected():
+        account.expire()
+    xbmcgui.Dialog().ok(L(30800, "Online account"), L(30815, "The online account session has expired. Connect it again under Tools > Connect online account."))
+    xbmc.executebuiltin("Container.Update(%s,replace)" % sys.argv[0])
+
+def tool_account_disconnect():
+    xbmcplugin.endOfDirectory(PLUGIN_ID, succeeded=False)
+    if xbmcgui.Dialog().yesno(L(30800, "Online account"), L(30813, "Do you really want to disconnect the online account? Your local favourites stay.")):
+        account.delete()
+        xbmcgui.Dialog().ok(L(30800, "Online account"), L(30814, "Online account disconnected."))
+        xbmc.executebuiltin("Container.Update(%s,replace)" % sys.argv[0])
+
+def get_account_list(name):
+    if name == "favourites":
+        get_online_favourites()
+    else:
+        xbmc.log(f"{ADDON_SHORTNAME}: Unhandled account list: {name}", level=xbmc.LOGERROR)
+
+def get_online_favourites():
+    """Followed rooms of the connected online account: online first, then offline, each by name."""
+    acc = account.load()
+    if not acc:
+        # Disconnected or expired meanwhile
+        xbmcplugin.endOfDirectory(PLUGIN_ID, succeeded=False)
+        xbmc.executebuiltin("Container.Update(%s,replace)" % sys.argv[0])
+        return
+    favs = account.online_favourites(acc["session_id"])
+    if not favs:
+        xbmcplugin.endOfDirectory(PLUGIN_ID, succeeded=False)
+        if favs is None:
+            account_expired()
+        else:
+            xbmcgui.Dialog().ok(L(30801, "Online favourites"), L(30827, "The online favourites could not be loaded. Please try again later."))
+        return
+
+    if DEL_THUMBS_ON_STARTUP:
+        tool_thumbnails_delete2()
+
+    items = []
+    for is_off, rooms in ((False, favs["online"]), (True, favs["offline"])):
+        for room in extract_roomlist_from_json({'rooms': rooms})['rooms']:
+            username = room.get('username')
+            li = xbmcgui.ListItem(username)
+            vit = li.getVideoInfoTag()
+            status = 'offline' if is_off else (room.get('current_show') or 'public')
+            if status == 'public':
+                thumb = room.get('img') or thumb_square(username)
+                vit.setPlot(get_room_plot(room))
+            else:
+                # Marked like the local favourites
+                li.setLabel(username + " (" + USER_STATES.get(status, str(status)[:6]) + ")")
+                thumb = STATUS_ICONS.get(status, "DefaultVideo.png")
+                vit.setPlot(L(30571, "Status: {0}").format(USER_STATES_NICE.get(status, status))
+                            + ("" if is_off else "\n" + get_room_plot(room)))
+            li.setArt({'icon': thumb, 'thumb': thumb})
+            vit.setSortTitle(("1" if is_off else "0") + " - " + username.lower())
+            vit.setPlaycount(0)
+            commands = [get_ctx_online_favourite(username, remove=True)]
+            commands.append(('[COLOR orange]' + ADDON_SHORTNAME + ' - ' + L(30587, "Add as favourite") + ' [/COLOR]','RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', add_favourite, ' + username + ')'))
+            li.addContextMenuItems(commands, True)
+            items.append((sys.argv[0] + '?playactor=' + username, li, False))
+
+    xbmcplugin.setContent(PLUGIN_ID, 'videos')
+    xbmcplugin.addSortMethod(PLUGIN_ID, xbmcplugin.SORT_METHOD_VIDEO_SORT_TITLE)
+    xbmcplugin.addSortMethod(PLUGIN_ID, xbmcplugin.SORT_METHOD_LABEL)
+    xbmcplugin.addDirectoryItems(PLUGIN_ID, items)
+    xbmcplugin.endOfDirectory(PLUGIN_ID)
+
+_connected = None
+
+def get_ctx_online_favourite(username, remove=False):
+    """Context menu item to follow or unfollow a room. Lists always offer "add" without asking the site
+    first, "remove" is only in the online list."""
+    label = L(30829, "Remove online favourite") if remove else L(30828, "Add online favourite")
+    return ('[COLOR %s]%s - %s [/COLOR]' % (ACCOUNT_COLOR, ADDON_SHORTNAME, label),
+            'RunScript(%s, %s, ctx_online_favourite, %s, %s)' % (ADDON_NAME, sys.argv[1], "remove" if remove else "add", username))
+
+def add_ctx_online_favourite(commands, username):
+    """Append "Add online favourite" to a context menu, only with a connected account."""
+    global _connected
+    if _connected is None:
+        _connected = account.is_connected()
+    if _connected:
+        commands.append(get_ctx_online_favourite(username))
+
+def get_room_plot(room):
+    return (L(30555, "Age: {0}").format(room.get('display_age', "-"))
+            + "\n" + L(30556, "Label: {0}").format(room.get('label', "-"))
+            + "\n" + L(30557, "Viewers: {0}").format(room.get('num_users', 0))
+            + "\n" + L(30558, "Online: {0}").format(room.get('online_since'))
+            + "\n" + L(30559, "Followers: {0}").format(room.get('num_followers', 0))
+            + "\n" + L(30560, "Location: {0}").format(room.get('location', "-"))
+            + "\n\n" + room.get('subject', "-")
+            )
 
 def tool_fav_backup():
     path = ADDON.getSetting('fav_path_backup')
@@ -263,18 +428,23 @@ def get_favourites():
         if item in statuses:
             set_fav_item_status(li, item, statuses[item])
         else:
-            li.setArt({'icon': THUMB_SQUARE.format(item), 'thumb': THUMB_SQUARE.format(item)})
+            li.setArt({'icon': thumb_square(item), 'thumb': thumb_square(item)})
+        # Online first (public, private, away and so on), then offline and unknown, each by name.
+        # Without the online check there is no status, so the list is sorted by name only.
+        is_off = bool(statuses) and statuses.get(item) in (None, 'offline', 'not_found')
+        li.getVideoInfoTag().setSortTitle(("1" if is_off else "0") + " - " + item.lower())
 
         # Context menu
         commands = []
         commands.append((ADDON_SHORTNAME + ' - ' + L(30585, "Remove favourite"),'RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', remove_favourite, ' + item + ')'))
-        commands.append(('[COLOR orange]' + ADDON_SHORTNAME + ' - ' + L(30586, "Refresh thumbnails") + ' [/COLOR]','RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', ctx_thumbnails_delete)'))
+        add_ctx_online_favourite(commands, item)
         
         li.addContextMenuItems(commands, True)
         items.append((url, li, False))
 
     # Put items to virtual directory listing and set sortings
     xbmcplugin.setContent(int(sys.argv[1]), 'videos')
+    xbmcplugin.addSortMethod(int(sys.argv[1]), xbmcplugin.SORT_METHOD_VIDEO_SORT_TITLE)
     xbmcplugin.addSortMethod(int(sys.argv[1]), xbmcplugin.SORT_METHOD_LABEL)
     xbmcplugin.addDirectoryItems(PLUGIN_ID, items)
     xbmcplugin.endOfDirectory(PLUGIN_ID)
@@ -313,7 +483,7 @@ def set_fav_item_status(li, username, status):
         return
 
     if status == 'public':
-        thumb = THUMB_SQUARE.format(username)
+        thumb = thumb_square(username)
     else:
         # Unknown statuses keep their raw value, trimmed for the label
         li.setLabel(username + " (" + USER_STATES.get(status, str(status)[:6]) + ")")
@@ -415,20 +585,13 @@ def get_roomlist():
                 li.setArt({'icon': room.get('img'), 'thumb': room.get('img'), 'poster': room.get('img')})
                 vit.setSortTitle(str(id).zfill(2) + " - " + room.get('username'))
                 id = id + 1
-                vit.setPlot(L(30555, "Age: {0}").format(room.get('display_age', "-"))
-                            + "\n" + L(30556, "Label: {0}").format(room.get('label', "-"))
-                            + "\n" + L(30557, "Viewers: {0}").format(room.get('num_users', 0))
-                            + "\n" + L(30558, "Online: {0}").format(room.get('online_since'))
-                            + "\n" + L(30559, "Followers: {0}").format(room.get('num_followers', 0))
-                            + "\n" + L(30560, "Location: {0}").format(room.get('location', "-"))
-                            + "\n\n" + room.get('subject', "-")
-                            )
+                vit.setPlot(get_room_plot(room))
                 vit.setPlaycount(int(s))
                 
                 # Context menu
                 commands = []
                 commands.append(('[COLOR orange]' + ADDON_SHORTNAME + ' - ' + L(30587, "Add as favourite") + ' [/COLOR]','RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', add_favourite, ' + room.get('username') + ')'))
-                commands.append(('[COLOR orange]' + ADDON_SHORTNAME + ' - ' + L(30586, "Refresh thumbnails") + ' [/COLOR]','RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', ctx_thumbnails_delete)'))
+                add_ctx_online_favourite(commands, room.get('username'))
                 li.addContextMenuItems(commands, True)
                 items.append((url, li, False))
         except:
@@ -612,7 +775,7 @@ def play_actor(actor, genre=[""]):
     tag.setGenres(genre)
     tag.setPlot(plot)
     # Thumbnail for OSD (Square)
-    li.setArt({'icon': THUMB_SQUARE.format(actor), 'thumb': THUMB_SQUARE.format(actor), 'poster': THUMB_SQUARE.format(actor)})
+    li.setArt({'icon': thumb_square(actor), 'thumb': thumb_square(actor), 'poster': thumb_square(actor)})
     li.setMimeType('application/vnd.apple.mpegurl')
 
     li.setProperty('inputstream', 'inputstream.adaptive')
@@ -762,6 +925,7 @@ def search_actor():
         li = xbmcgui.ListItem(s)
         commands = []
         commands.append((ADDON_SHORTNAME + ' - ' + L(30588, "Add user to favourites"),'RunScript(' + ADDON_NAME + ', ' + str(sys.argv[1]) + ', add_favourite, ' + s + ')'))
+        add_ctx_online_favourite(commands, s)
         li.addContextMenuItems(commands, True)
         tag = li.getVideoInfoTag()
 
@@ -770,7 +934,7 @@ def search_actor():
 
         plot = s + "\n\n" + get_bio_context_from_json(b)
         tag.setPlot(plot)
-        li.setArt({'icon': THUMB_SQUARE.format(s), 'thumb': THUMB_SQUARE.format(s), 'poster': THUMB_SQUARE.format(s)})
+        li.setArt({'icon': thumb_square(s), 'thumb': thumb_square(s), 'poster': thumb_square(s)})
 
         url = sys.argv[0] + '?playactor=' + s
         xbmcplugin.setContent(int(sys.argv[1]), 'videos')
