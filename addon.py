@@ -130,11 +130,13 @@ def evaluate_request():
 
     param = sys.argv[2]
 
-    # The action is the first name of the query, e.g. "roomlist" in "?roomlist&genders=f".
-    # Only that counts, so a username or search term like "tools" cannot pick the wrong action.
+    # The action is a name in the query, e.g. "roomlist" in "?roomlist&genders=f". Kodi may hand the
+    # options back sorted ("?genders=f&roomlist"), so look at every name. Only names count, so a username
+    # or search term like "tools" cannot pick the wrong action.
     # Next-page links carry the whole plugin URL again, so take the part after the last "?".
     query = param.rsplit('?', 1)[-1]
-    action, _, value = query.partition('&')[0].partition('=')
+    fields = [f.partition('=') for f in query.split('&')]
+    value = ""
 
     param_map = {
         "tagsmenu": lambda: get_menu(SITE_TAGS),
@@ -151,7 +153,9 @@ def evaluate_request():
         "playactor": lambda: play_actor(value, ["Chaturbate"])
     }
 
-    if action in param_map:
+    action = next((name for name, _, _ in fields if name in param_map), None)
+    if action:
+        value = next(v for name, _, v in fields if name == action)
         param_map[action]()
     else:
         xbmc.log(f"{ADDON_SHORTNAME}: Unhandled parameter: {param}", level=xbmc.LOGERROR)
