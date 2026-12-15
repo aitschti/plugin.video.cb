@@ -422,9 +422,6 @@ msgctxt "#30585"
 msgid "Remove favourite"
 msgstr "Retirer des favoris"
 
-msgctxt "#30586"
-msgid "Refresh thumbnails"
-msgstr "Actualiser les miniatures"
 
 msgctxt "#30587"
 msgid "Add as favourite"
@@ -553,3 +550,151 @@ msgstr "Restauration des favoris réussie."
 msgctxt "#30631"
 msgid "No valid file found in restore location. Make a backup first or check location."
 msgstr "Aucun fichier valide trouvé à l'emplacement de restauration. Faites d'abord une sauvegarde ou vérifiez l'emplacement."
+
+msgctxt "#30800"
+msgid "Online account"
+msgstr "Compte en ligne"
+
+msgctxt "#30801"
+msgid "Online favourites"
+msgstr "Favoris en ligne"
+
+msgctxt "#30802"
+msgid "Connect online account"
+msgstr "Connecter le compte en ligne"
+
+msgctxt "#30803"
+msgid "Connect your Chaturbate account with the session cookie from a browser. A small page in your network takes the cookie."
+msgstr "Connecte votre compte Chaturbate avec le cookie de session d'un navigateur. Une petite page dans votre réseau reçoit le cookie."
+
+msgctxt "#30804"
+msgid "Open this address in a browser on your PC or phone (same network):"
+msgstr "Ouvrez cette adresse dans un navigateur sur votre PC ou téléphone (même réseau) :"
+
+msgctxt "#30805"
+msgid "Code: {0}"
+msgstr "Code : {0}"
+
+msgctxt "#30807"
+msgid "Connected as {0}."
+msgstr "Connecté en tant que {0}."
+
+msgctxt "#30808"
+msgid "The cookie was not accepted. Check that you are logged in on chaturbate.com and copy it again."
+msgstr "Le cookie n'a pas été accepté. Vérifiez que vous êtes connecté sur chaturbate.com et copiez-le à nouveau."
+
+msgctxt "#30809"
+msgid "Wrong code."
+msgstr "Code incorrect."
+
+msgctxt "#30810"
+msgid "Could not start the connection page: {0}"
+msgstr "Impossible de démarrer la page de connexion : {0}"
+
+msgctxt "#30811"
+msgid "Disconnect online account"
+msgstr "Déconnecter le compte en ligne"
+
+msgctxt "#30812"
+msgid "Check session"
+msgstr "Vérifier la session"
+
+msgctxt "#30813"
+msgid "Do you really want to disconnect the online account? Your local favourites stay."
+msgstr "Voulez-vous vraiment déconnecter le compte en ligne ? Vos favoris locaux sont conservés."
+
+msgctxt "#30814"
+msgid "Online account disconnected."
+msgstr "Compte en ligne déconnecté."
+
+msgctxt "#30815"
+msgid "The online account session has expired. Connect it again under Tools > Connect online account."
+msgstr "La session du compte en ligne a expiré. Reconnectez-le dans Outils > Connecter le compte en ligne."
+
+msgctxt "#30816"
+msgid "Connect CB to your Chaturbate account"
+msgstr "Connecter CB à votre compte Chaturbate"
+
+msgctxt "#30817"
+msgid "Log in on chaturbate.com in a browser and tick \"Keep me logged in\". The session then lasts 60 days from the login, using it does not extend it. Without the tick it ends when the browser closes."
+msgstr "Connectez-vous sur chaturbate.com dans un navigateur et cochez \"Keep me logged in\". La session dure alors 60 jours à partir de la connexion ; l'utiliser ne la prolonge pas. Sans cette case, elle se termine à la fermeture du navigateur."
+
+msgctxt "#30818"
+msgid "Session cookie"
+msgstr "Cookie de session"
+
+msgctxt "#30819"
+msgid "Code shown in Kodi"
+msgstr "Code affiché dans Kodi"
+
+msgctxt "#30820"
+msgid "Connect"
+msgstr "Connecter"
+
+msgctxt "#30821"
+msgid "Connected. You can close this page."
+msgstr "Connecté. Vous pouvez fermer cette page."
+
+msgctxt "#30822"
+msgid "Enter new session cookie"
+msgstr "Saisir un nouveau cookie de session"
+
+msgctxt "#30823"
+msgid "Followed rooms of your Chaturbate account."
+msgstr "Salons suivis par votre compte Chaturbate."
+
+msgctxt "#30824"
+msgid "Check the session, enter a new session cookie or disconnect."
+msgstr "Vérifier la session, saisir un nouveau cookie de session ou se déconnecter."
+
+msgctxt "#30825"
+msgid "Connected as {0}. Checks whether the session is still valid."
+msgstr "Connecté en tant que {0}. Vérifie si la session est toujours valide."
+
+msgctxt "#30826"
+msgid "Remove the stored session cookie from this device. Your local favourites stay."
+msgstr "Supprime le cookie de session enregistré sur cet appareil. Vos favoris locaux sont conservés."
+
+msgctxt "#30827"
+msgid "The online favourites could not be loaded. Please try again later."
+msgstr "Impossible de charger les favoris en ligne. Veuillez réessayer plus tard."
+
+msgctxt "#30828"
+msgid "Add online favourite"
+msgstr "Ajouter aux favoris en ligne"
+
+msgctxt "#30829"
+msgid "Remove online favourite"
+msgstr "Retirer des favoris en ligne"
+
+msgctxt "#30830"
+msgid "Added: {0}"
+msgstr "Ajouté : {0}"
+
+msgctxt "#30831"
+msgid "Removed: {0}"
+msgstr "Retiré : {0}"
+
+msgctxt "#30832"
+msgid "The online favourite could not be changed."
+msgstr "Impossible de modifier le favori en ligne."
+
+msgctxt "#30833"
+msgid "Chaturbate could not be reached. Please try again later."
+msgstr "Chaturbate est injoignable. Veuillez réessayer plus tard."
+
+msgctxt "#30835"
+msgid "Session expired. Connect it again under Tools."
+msgstr "Session expirée. Reconnectez-la dans Outils."
+
+msgctxt "#30836"
+msgid "Open the cookies of https://chaturbate.com. Chrome, Edge: F12 > Application > Cookies. Firefox: Shift+F9 (Storage) > Cookies."
+msgstr "Ouvrez les cookies de https://chaturbate.com. Chrome, Edge : F12 > Application > Cookies. Firefox : Maj+F9 (Stockage) > Cookies."
+
+msgctxt "#30837"
+msgid "Copy the value of {0} and paste it below, together with the code shown in Kodi."
+msgstr "Copiez la valeur de {0} et collez-la ci-dessous, avec le code affiché dans Kodi."
+
+msgctxt "#30838"
+msgid "The session ends 60 days after the login on chaturbate.com. Then connect again with a new cookie."
+msgstr "La session se termine 60 jours après la connexion sur chaturbate.com. Reconnectez-vous ensuite avec un nouveau cookie."
