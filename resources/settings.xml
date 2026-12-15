@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings version="1">
-    <section id="plugin.video.cb20">
+    <section id="plugin.video.cb">
         <category id="favourites" label="30010">
             <group id="1">
                 <setting id="fav_check_online_status" type="boolean" label="30017" help="30018">
@@ -24,7 +24,7 @@
                 </setting>
                 <setting id="fav_backup" type="action" label="30012" help="30015">
                     <level>0</level>
-                    <data>RunPlugin(plugin://plugin.video.cb20/?tool=fav-backup)</data>
+                    <data>RunPlugin(plugin://plugin.video.cb/?tool=fav-backup)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>
@@ -34,7 +34,7 @@
                 </setting>
                 <setting id="fav_restore" type="action" label="30013" help="30016">
                     <level>0</level>
-                    <data>RunPlugin(plugin://plugin.video.cb20/?tool=fav-restore)</data>
+                    <data>RunPlugin(plugin://plugin.video.cb/?tool=fav-restore)</data>
                     <constraints>
                         <allowempty>true</allowempty>
                     </constraints>

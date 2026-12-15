@@ -17,8 +17,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
 # Config constants
-ADDON_NAME = "plugin.video.cb20"
-ADDON_SHORTNAME = "CB20"
+ADDON_NAME = "plugin.video.cb"
+ADDON_SHORTNAME = "CB"
 BASE_DIR = os.path.dirname(__file__)
 DB_FAVOURITES_FILE = "favourites-cb.db"
 DB_FAVOURITES = xbmcvfs.translatePath("special://profile/addon_data/%s/%s" % (ADDON_NAME, DB_FAVOURITES_FILE))

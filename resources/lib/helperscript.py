@@ -4,7 +4,7 @@ import sqlite3
 import xbmc
 import xbmcvfs
 
-ADDON_NAME = "plugin.video.cb20"
+ADDON_NAME = "plugin.video.cb"
 DB_FAVOURITES_FILE = "favourites-cb.db"
 DB_FAVOURITES = xbmcvfs.translatePath("special://profile/addon_data/%s/%s" % (ADDON_NAME, DB_FAVOURITES_FILE))
 

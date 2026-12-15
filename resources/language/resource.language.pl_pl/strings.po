@@ -1,6 +1,6 @@
 # Kodi Media Center language file
-# Addon Name: CB20
-# Addon id: plugin.video.cb20
+# Addon Name: CB
+# Addon id: plugin.video.cb
 # Addon Provider: aitschti
 msgid ""
 msgstr ""

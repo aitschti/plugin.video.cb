@@ -1,4 +1,4 @@
-# plugin.video.cb20
+# plugin.video.cb
 
 A kodi plugin for streaming cams from chaturbate.com. Works with Kodi 21 and newer.
 
