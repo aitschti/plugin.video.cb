@@ -133,8 +133,9 @@ def evaluate_request():
     # The action is a name in the query, e.g. "roomlist" in "?roomlist&genders=f". Kodi may hand the
     # options back sorted ("?genders=f&roomlist"), so look at every name. Only names count, so a username
     # or search term like "tools" cannot pick the wrong action.
-    # Next-page links carry the whole plugin URL again, so take the part after the last "?".
-    query = param.rsplit('?', 1)[-1]
+    # Next-page links carry the whole plugin URL again, which Kodi 22 hands back encoded
+    # ("...&page=2&plugin%3a%2f%2f...%3froomlist"), so decode first and take the part after the last "?".
+    query = urllib.parse.unquote(param).rsplit('?', 1)[-1]
     fields = [f.partition('=') for f in query.split('&')]
     value = ""
 
@@ -680,10 +681,10 @@ def get_tag_list():
             id = id + 1
         
         # Pagination
-        totalPages = total // int(limit)
+        totalPages = math.ceil(total / int(limit))
         
         if totalPages > 1: # We have enough results for at least two pages
-            if int(page) + 1 < totalPages:
+            if int(page) < totalPages:
                 # URL for next page button
                 next_url = "taglist&genders=" + genders + "&page=" + str(int(page)+1)
                 li = xbmcgui.ListItem(L(30596, "Next page ({0} of {1})").format(int(page) + 1, totalPages))
